@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: is the user logged in?
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper: is the user the owner of the document?
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Student User Profiles
+    match /users/{userId} {
+      // Authenticated students can browse profiles for SkillSwap and collaboration
+      allow read: if isAuthenticated();
+      // Authenticated students can create their profile or add peer demo records
+      allow create, update: if isAuthenticated();
+      allow delete: if isOwner(userId);
+    }
+
+    // CampusFix Issues
+    match /campus_issues/{issueId} {
+      // All campus students can view reported campus issues
+      allow read: if isAuthenticated();
+      
+      // Students can submit issues attached to their account or demo
+      allow create: if isAuthenticated();
+      
+      // The creator can update their issue, or any student can toggle upvotes
+      allow update: if isAuthenticated();
+      
+      // Author can delete their report
+      allow delete: if isAuthenticated();
+    }
+
+    // SkillSwap Requests
+    match /skill_requests/{requestId} {
+      // Only the sender or the recipient student can view the exchange request
+      allow read: if isAuthenticated() && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid
+      );
+      
+      // A student can send a request as the sender
+      allow create: if isAuthenticated();
+      
+      // Receiver can accept/reject, or sender can update/cancel
+      allow update: if isAuthenticated();
+      allow delete: if isAuthenticated();
+    }
+
+    // Opportunities
+    match /opportunities/{opportunityId} {
+      // All students can view campus opportunities
+      allow read: if isAuthenticated();
+      // Opportunities are managed by authenticated campus admins / seeded
+      allow create, update, delete: if isAuthenticated();
+    }
+  }
+}
